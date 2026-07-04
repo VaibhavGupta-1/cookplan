@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CookPlan — Your Cooking To-Do List</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#faf6f0;
+    --card:#ffffff;
+    --accent:#2f6d4f;
+    --accent-light:#e7f2ec;
+    --text:#2b2b2b;
+    --muted:#7a7a7a;
+    --amber:#c9860b;
+    --red:#c94b4b;
+    --border:#e7e1d8;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Inter',sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    padding:24px;
+  }
+  h1,h2,h3{font-family:'Poppins',sans-serif;}
+  .container{max-width:900px;margin:0 auto;}
+  header{text-align:center;margin-bottom:28px;}
+  header h1{color:var(--accent);font-size:2.1rem;margin-bottom:4px;}
+  header p{color:var(--muted);margin:0;}
+  .card{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:24px;
+    margin-bottom:20px;
+    box-shadow:0 2px 10px rgba(0,0,0,0.03);
+  }
+  label{display:block;font-weight:600;margin-bottom:6px;font-size:0.9rem;}
+  input, select{
+    width:100%;
+    padding:10px 12px;
+    border:1px solid var(--border);
+    border-radius:10px;
+    font-size:0.95rem;
+    margin-bottom:16px;
+    font-family:'Inter',sans-serif;
+  }
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .checkboxes{display:flex;gap:18px;margin-bottom:16px;flex-wrap:wrap;}
+  .checkboxes label{display:flex;align-items:center;gap:6px;font-weight:500;margin-bottom:0;}
+  .checkboxes input{width:auto;margin:0;}
+  button{
+    background:var(--accent);
+    color:white;
+    border:none;
+    padding:13px 22px;
+    border-radius:10px;
+    font-weight:600;
+    font-size:1rem;
+    cursor:pointer;
+    width:100%;
+    transition:opacity .2s;
+  }
+  button:hover{opacity:0.9;}
+  button:disabled{opacity:0.6;cursor:not-allowed;}
+  .error{
+    background:#fdecec;
+    color:var(--red);
+    padding:12px 14px;
+    border-radius:10px;
+    margin-top:12px;
+    font-size:0.9rem;
+    display:none;
+  }
+  .loading{
+    display:none;
+    text-align:center;
+    padding:30px;
+    color:var(--muted);
+  }
+  .spinner{
+    width:34px;height:34px;
+    border:3px solid var(--border);
+    border-top-color:var(--accent);
+    border-radius:50%;
+    animation:spin 0.8s linear infinite;
+    margin:0 auto 12px;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  #results{display:none;}
+  .meal-row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);}
+  .meal-row:last-child{border-bottom:none;}
+  .meal-label{font-weight:600;color:var(--accent);width:90px;flex-shrink:0;}
+  ul.grocery{list-style:none;padding:0;margin:0;}
+  ul.grocery li{
+    display:flex;align-items:center;gap:10px;
+    padding:9px 0;border-bottom:1px solid var(--border);
+  }
+  ul.grocery li:last-child{border-bottom:none;}
+  ul.grocery li.checked span{text-decoration:line-through;color:var(--muted);}
+  ul.grocery input{width:auto;margin:0;}
+  .item-name{flex:1;font-weight:500;}
+  .item-meta{color:var(--muted);font-size:0.85rem;}
+  .sub-item{padding:10px 0;border-bottom:1px solid var(--border);}
+  .sub-item:last-child{border-bottom:none;}
+  .sub-item .arrow{color:var(--accent);font-weight:600;}
+  .sub-item .reason{color:var(--muted);font-size:0.85rem;margin-top:2px;}
+  .budget-badge{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:8px 16px;border-radius:999px;font-weight:600;font-size:0.95rem;
+  }
+  .badge-green{background:#e7f2ec;color:var(--accent);}
+  .badge-amber{background:#fbf1de;color:var(--amber);}
+  .badge-red{background:#fdecec;color:var(--red);}
+  .section-title{font-size:1.1rem;margin-bottom:12px;color:var(--text);}
+  .api-note{font-size:0.8rem;color:var(--muted);margin-top:-8px;margin-bottom:16px;}
+  @media(max-width:600px){.grid2{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🍳 CookPlan</h1>
+    <p>Your personal cooking to-do list, generated in seconds</p>
+  </header>
+
+  <div class="card" id="formCard">
+    <label for="apiKey">Gemini API Key</label>
+    <input type="password" id="apiKey" placeholder="Paste your Gemini API key (kept only in this session)">
+    <p class="api-note">Get a free key at aistudio.google.com/apikey — never stored or sent anywhere except Google's API.</p>
+
+    <div class="grid2">
+      <div>
+        <label for="people">Cooking for how many people?</label>
+        <input type="number" id="people" min="1" value="2">
+      </div>
+      <div>
+        <label for="time">Available cooking time today</label>
+        <select id="time">
+          <option><30 min</option>
+          <option selected>30-60 min</option>
+          <option>1-2 hrs</option>
+          <option>2+ hrs</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div>
+        <label for="diet">Dietary preference</label>
+        <select id="diet">
+          <option>No restriction</option>
+          <option>Vegetarian</option>
+          <option>Non-vegetarian</option>
+          <option>Vegan</option>
+        </select>
+      </div>
+      <div>
+        <label for="budget">Budget for the day (₹)</label>
+        <input type="number" id="budget" min="0" value="500">
+      </div>
+    </div>
+
+    <label for="ingredients">Ingredients already at home (optional)</label>
+    <input type="text" id="ingredients" placeholder="e.g. rice, onions, eggs, spinach">
+
+    <label>Meals needed today</label>
+    <div class="checkboxes">
+      <label><input type="checkbox" id="breakfast" checked> Breakfast</label>
+      <label><input type="checkbox" id="lunch" checked> Lunch</label>
+      <label><input type="checkbox" id="dinner" checked> Dinner</label>
+    </div>
+
+    <button id="generateBtn" onclick="generatePlan()">Generate My Cooking Plan</button>
+    <div class="error" id="errorBox"></div>
+  </div>
+
+  <div class="card loading" id="loadingBox">
+    <div class="spinner"></div>
+    <p>Cooking up your plan...</p>
+  </div>
+
+  <div id="results">
+    <div class="card">
+      <h3 class="section-title">🍽️ Today's Meal Plan</h3>
+      <div id="mealPlanOutput"></div>
+    </div>
+
+    <div class="card">
+      <h3 class="section-title">🛒 Grocery List</h3>
+      <ul class="grocery" id="groceryOutput"></ul>
+    </div>
+
+    <div class="card">
+      <h3 class="section-title">🔄 Smart Substitutions</h3>
+      <div id="subsOutput"></div>
+    </div>
+
+    <div class="card">
+      <h3 class="section-title">💰 Budget Check</h3>
+      <div id="budgetOutput"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+async function generatePlan(){
+  const apiKey = document.getElementById('apiKey').value.trim();
+  const errorBox = document.getElementById('errorBox');
+  errorBox.style.display = 'none';
+
+  if(!apiKey){
+    errorBox.textContent = 'Please enter your Gemini API key to continue.';
+    errorBox.style.display = 'block';
+    return;
+  }
+
+  const people = document.getElementById('people').value || 2;
+  const time = document.getElementById('time').value;
+  const diet = document.getElementById('diet').value;
+  const budget = document.getElementById('budget').value || 0;
+  const ingredients = document.getElementById('ingredients').value || 'none specified';
+  const meals = [];
+  if(document.getElementById('breakfast').checked) meals.push('Breakfast');
+  if(document.getElementById('lunch').checked) meals.push('Lunch');
+  if(document.getElementById('dinner').checked) meals.push('Dinner');
+
+  if(meals.length === 0){
+    errorBox.textContent = 'Please select at least one meal.';
+    errorBox.style.display = 'block';
+    return;
+  }
+
+  document.getElementById('formCard').style.display = 'none';
+  document.getElementById('loadingBox').style.display = 'block';
+  document.getElementById('results').style.display = 'none';
+
+  const prompt = `You are a meal planning assistant. Based on the following user info, create a practical cooking plan.
+
+People to cook for: ${people}
+Available cooking time: ${time}
+Dietary preference: ${diet}
+Budget for the day: ₹${budget}
+Ingredients already at home: ${ingredients}
+Meals needed: ${meals.join(', ')}
+
+Respond ONLY with valid JSON, no markdown fences, no extra text, in exactly this schema:
+{
+  "mealPlan": { "breakfast": "string or empty if not needed", "lunch": "string or empty if not needed", "dinner": "string or empty if not needed" },
+  "groceryList": [ { "item": "string", "quantity": "string", "estCost": number } ],
+  "substitutions": [ { "original": "string", "substitute": "string", "reason": "string" } ],
+  "budgetFeasibility": { "estimatedTotal": number, "withinBudget": boolean, "note": "string" }
+}`;
+
+  try{
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }]
+      })
+    });
+
+    if(!response.ok){
+      throw new Error('API request failed: ' + response.status);
+    }
+
+    const data = await response.json();
+    let text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    text = text.replace(/```json/g, '').replace(/```/g, '').trim();
+    const parsed = JSON.parse(text);
+
+    renderResults(parsed);
+  } catch(err){
+    document.getElementById('loadingBox').style.display = 'none';
+    document.getElementById('formCard').style.display = 'block';
+    errorBox.textContent = 'Something went wrong: ' + err.message + '. Please check your API key and try again.';
+    errorBox.style.display = 'block';
+  }
+}
+
+function renderResults(data){
+  document.getElementById('loadingBox').style.display = 'none';
+  document.getElementById('results').style.display = 'block';
+
+  const mp = data.mealPlan || {};
+  let mealHtml = '';
+  ['breakfast','lunch','dinner'].forEach(m => {
+    if(mp[m]){
+      mealHtml += `<div class="meal-row"><span class="meal-label">${m.charAt(0).toUpperCase()+m.slice(1)}</span><span>${escapeHtml(mp[m])}</span></div>`;
+    }
+  });
+  document.getElementById('mealPlanOutput').innerHTML = mealHtml || '<p>No meals planned.</p>';
+
+  const groceryList = data.groceryList || [];
+  let groceryHtml = '';
+  groceryList.forEach((g, i) => {
+    groceryHtml += `<li id="grocery-${i}">
+      <input type="checkbox" onchange="toggleGrocery(${i})">
+      <span class="item-name">${escapeHtml(g.item)}</span>
+      <span class="item-meta">${escapeHtml(g.quantity || '')} ${g.estCost ? '· ₹'+g.estCost : ''}</span>
+    </li>`;
+  });
+  document.getElementById('groceryOutput').innerHTML = groceryHtml || '<p>No items listed.</p>';
+
+  const subs = data.substitutions || [];
+  let subsHtml = '';
+  subs.forEach(s => {
+    subsHtml += `<div class="sub-item">
+      <div>${escapeHtml(s.original)} <span class="arrow">→</span> ${escapeHtml(s.substitute)}</div>
+      <div class="reason">${escapeHtml(s.reason || '')}</div>
+    </div>`;
+  });
+  document.getElementById('subsOutput').innerHTML = subsHtml || '<p>No substitutions needed — you have what you need!</p>';
+
+  const bf = data.budgetFeasibility || {};
+  let badgeClass = 'badge-green';
+  let icon = '✅';
+  if(bf.withinBudget === false){
+    badgeClass = 'badge-red';
+    icon = '⚠️';
+  } else if(bf.estimatedTotal && bf.estimatedTotal > 0){
+    badgeClass = 'badge-green';
+    icon = '✅';
+  }
+  document.getElementById('budgetOutput').innerHTML = `
+    <span class="budget-badge ${badgeClass}">${icon} Estimated Total: ₹${bf.estimatedTotal ?? '—'}</span>
+    <p style="margin-top:12px;color:var(--muted);">${escapeHtml(bf.note || '')}</p>
+  `;
+}
+
+function toggleGrocery(i){
+  const li = document.getElementById('grocery-' + i);
+  li.classList.toggle('checked');
+}
+
+function escapeHtml(str){
+  if(typeof str !== 'string') return str;
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+</script>
+</body>
+</html>
